@@ -1161,6 +1161,15 @@
             "chars": [
                 "\uE245"
             ]
+        },
+        {
+            "type": "bitmap",
+            "file": "minecraft:font/icons/cunny_damage_buffer.png",
+            "ascent": 8,
+            "height": 9,
+            "chars": [
+                "\uE177"
+            ]
         }
     ]
 }

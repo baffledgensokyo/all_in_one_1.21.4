@@ -5,6 +5,7 @@
 #include <minecraft:projection.glsl>
 #include <minecraft:globals.glsl>
 #include <lbc:zone_data.glsl>
+#include <lbc:cunny_sun_data.glsl>
 #include <lbc:black_hole_data.glsl>
 #include <lbc:nuclear_data.glsl>
 #include <lbc:signed_glow_data.glsl>
@@ -30,6 +31,13 @@ void main() {
     zoneDataIndex = -1;
     zoneDataValue = 0.0;
     blackHoleKind = -1;
+    if(lbc_sun_sprite(Sampler0,UV0)) {
+        vec3 center=(ModelViewMat*vec4(Position,1.0)).xyz;
+        blackHoleKind=18;
+        vec2 pixel=vec2(ScreenSize.x-2.0,0.0)+lbc_sun_corner()*vec2(2.0,1.0);
+        gl_Position=length(center)<100.0?vec4(pixel/ScreenSize*2.0-1.0,0,1):vec4(2,2,2,1);
+        return;
+    }
     int blackHoleSlot = lbc_bh_slot(Color.rgb);
     int nuclearSlot = lbc_nuclear_slot(Color.rgb);
     int signedGlowSlot=lbc_signed_glow_slot(Color.rgb);

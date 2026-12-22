@@ -2,9 +2,14 @@
 #extension GL_ARB_separate_shader_objects : require
 
 #include <minecraft:globals.glsl>
+#include <minecraft:projection.glsl>
+#include <lbc:cunny_sun_art.glsl>
 #include <minecraft:fog.glsl>
 #include <minecraft:dynamictransforms.glsl>
+vec4 lbcSunFragmentCoord;
+#define gl_FragCoord lbcSunFragmentCoord
 #include <minecraft:oit.glsl>
+#undef gl_FragCoord
 #include <lbc:bloom_rules.glsl>
 #include <lbc:zone_window.glsl>
 #include <lbc:meditation_warning.glsl>
@@ -79,6 +84,29 @@ vec4 calculateFinalColor(vec4 color, bool bypassLighting, bool bypassFog, bool p
 #define LBC_TIKTOK_FRAGMENT
 #include <lbc:phone_hd_pixels.glsl>
 void main() {
+    lbcSunFragmentCoord=gl_FragCoord;
+    gl_FragDepth=gl_FragCoord.z;
+    if(zoneMaterial==18) {
+        vec3 ray=normalize(vec3(meditationWarningQuadCoord,-1.0));
+        // Keep a distant sun as a subpixel luminous point, independent of far clip.
+        float r=max(100.0,length(zoneRelativePosition)*2.0/(ScreenSize.y*abs(ProjMat[1][1])));
+        float hit;
+        vec4 sun=lbc_sun_art(zoneRelativePosition,ray,GameTime*1200.0,r,hit);
+        vec4 clip=ProjMat*vec4(ray*max(0.05,hit),1.0);
+        float depth=clip.z/clip.w;
+        #ifndef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
+        depth=depth*0.5+0.5;
+        #endif
+        gl_FragDepth=clamp(depth,0.0,1.0);
+        lbcSunFragmentCoord.z=gl_FragDepth;
+        #ifdef OIT_ALPHA_ONLY
+        executeAlphaOnlyPhase(gl_FragDepth,sun.a);
+        #else
+        fragColor=calculateFinalColor(sun,true,true,true);
+        #endif
+        return;
+    }
+
     if (tmtTintSeed.z != 0u) {
         vec3 rgb = lbc_tiktok_colour(uvec3(tmtTintSeed.x, tmtTintSeed.y >> 8u, tmtTintSeed.y & 255u), meditationWarningFade);
         vec4 phone = vec4(rgb, ColorModulator.a);

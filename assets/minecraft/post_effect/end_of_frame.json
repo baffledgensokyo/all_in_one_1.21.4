@@ -357,6 +357,17 @@
       "output": "minecraft:main"
     },
     {
+      "vertex_shader": "lbc:post/cunny_sun_inside",
+      "fragment_shader": "lbc:post/cunny_sun_inside",
+      "inputs": [
+        {
+          "sampler_name": "SunOutline",
+          "target": "minecraft:entity_outline"
+        }
+      ],
+      "output": "minecraft:main"
+    },
+    {
       "vertex_shader": "lbc:post/time_capture",
       "fragment_shader": "lbc:post/time_capture",
       "inputs": [

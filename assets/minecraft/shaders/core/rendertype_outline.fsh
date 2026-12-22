@@ -21,6 +21,10 @@ layout(location = 4) flat in int blackHoleKind;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
+    if(blackHoleKind==18){fragColor=vec4(83.0,85.0,78.0,0.0)/255.0;return;}
+    // Both vertical corners are reserved for the viewport-independent inside flag.
+    if(gl_FragCoord.x>=ScreenSize.x-2.0 && (gl_FragCoord.y<1.0 || gl_FragCoord.y>=ScreenSize.y-1.0))discard;
+
     if (zoneDataIndex >= 0) {
         if (zoneDataIndex == 56) {
             vec3 header = blackHoleKind >= 0 ? vec3(66, 72, 100 + blackHoleKind) : vec3(90, 66, 83);

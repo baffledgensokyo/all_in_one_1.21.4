@@ -52,6 +52,7 @@ layout(location = 7) flat out uvec4 tmtSourceCells;
 layout(location = 8) flat out float atlasGlitchCode;
 
 #include <lbc:phone_hd_pixels.glsl>
+#include <lbc:cunny_sun_data.glsl>
 void main() {
     // Private shader-off warning: clip only the reserved marker.
     if (all(equal(ivec3(round(Color.rgb * 255.0)), ivec3(254, 1, 251))) && all(equal(ivec4(round(textureLod(Sampler0, UV0, 0.0) * 255.0)), ivec4(0, 0, 1, 255)))) {
@@ -110,6 +111,15 @@ void main() {
     #endif
     #endif
 
+    if(lbc_sun_sprite(Sampler0,UV0)) {
+        zoneMaterial=18;
+        zoneRelativePosition=(ModelViewMat*vec4(Position,1.0)).xyz;
+        vec2 clip=lbc_sun_corner()*2.0-1.0;
+        vec4 unprojected=inverse(ProjMat)*vec4(clip,1.0,1.0);
+        meditationWarningQuadCoord=unprojected.xy/(-unprojected.z);
+        gl_Position=vec4(clip,0.0,1.0);
+        return;
+    }
     // Reserved constant tint in lbc:zone_border. Read raw Color, before light.
     zoneMaterial = all(equal(ivec3(round(Color.rgb * 255.0)), LBC_ZONE_TINT)) ? 1 : 0;
     zoneRelativePosition = Position;
