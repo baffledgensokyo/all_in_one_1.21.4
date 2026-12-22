@@ -10,3 +10,10 @@ server_support/
 scripts/
 __pycache__/
 assets/skywars2/chessroom-CREDITS.txt
+PUBLISH_RESOURCEPACK_README.md
+.github/publish_resourcepack_ru.py
+PUBLISH_RESOURCEPACK.bat
+assets/skywars2/chess-capture-CREDITS.txt
+assets/skywars2/chess-check-CREDITS.txt
+assets/skywars2/LICENSE-LICHESS-CHECK.txt
+assets/skywars2/LICENSE-NEW-YEAR-SOUNDS.txt
