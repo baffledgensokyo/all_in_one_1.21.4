@@ -53,6 +53,7 @@ layout(location = 8) flat out float atlasGlitchCode;
 
 #include <lbc:phone_hd_pixels.glsl>
 #include <lbc:cunny_sun_data.glsl>
+#include <lbc:chess_mesh.glsl>
 void main() {
     // Private shader-off warning: clip only the reserved marker.
     if (all(equal(ivec3(round(Color.rgb * 255.0)), ivec3(254, 1, 251))) && all(equal(ivec4(round(textureLod(Sampler0, UV0, 0.0) * 255.0)), ivec4(0, 0, 1, 255)))) {
@@ -111,6 +112,15 @@ void main() {
     #endif
     #endif
 
+    vec4 chessData;float chessSkew;
+    if(lbc_chess_vertex(Sampler0,UV0,Color,chessData,chessSkew)) {
+        zoneMaterial=19;
+        zoneRelativePosition=Position;
+        vertexColor=vec4((chessData.b<41.5/255.0?vec3(.90,.86,.75):vec3(.19,.21,.25))*chessData.r,Color.a);
+        meditationWarningQuadCoord=lbc_chess_corner(chessData.g,chessSkew);
+        tmtTintSeed.z=0u;
+        return;
+    }
     if(lbc_sun_sprite(Sampler0,UV0)) {
         zoneMaterial=18;
         zoneRelativePosition=(ModelViewMat*vec4(Position,1.0)).xyz;

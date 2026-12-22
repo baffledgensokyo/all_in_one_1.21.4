@@ -86,12 +86,24 @@ vec4 calculateFinalColor(vec4 color, bool bypassLighting, bool bypassFog, bool p
 void main() {
     lbcSunFragmentCoord=gl_FragCoord;
     gl_FragDepth=gl_FragCoord.z;
+    if(zoneMaterial==19) {
+        if(meditationWarningQuadCoord.x<-.00001 || meditationWarningQuadCoord.y<-.00001 || meditationWarningQuadCoord.x+meditationWarningQuadCoord.y>1.00001) discard;
+        vec4 chess=vertexColor*ColorModulator;
+        #ifdef OIT_ALPHA_ONLY
+        executeAlphaOnlyPhase(gl_FragCoord.z,chess.a);
+        #else
+        fragColor=calculateFinalColor(chess,true,false,false);
+        #endif
+        return;
+    }
     if(zoneMaterial==18) {
         vec3 ray=normalize(vec3(meditationWarningQuadCoord,-1.0));
         // Keep a distant sun as a subpixel luminous point, independent of far clip.
         float r=max(100.0,length(zoneRelativePosition)*2.0/(ScreenSize.y*abs(ProjMat[1][1])));
         float hit;
-        vec4 sun=lbc_sun_art(zoneRelativePosition,ray,GameTime*1200.0,r,hit);
+        vec4 sun=lbc_sun_art(zoneRelativePosition,ray,GameTime*1200.0,r,transpose(mat3(ModelViewMat)),hit);
+        // Corona is composited from the outline record after clouds; no halo depth writes.
+        if(sun.a<0.99)discard;
         vec4 clip=ProjMat*vec4(ray*max(0.05,hit),1.0);
         float depth=clip.z/clip.w;
         #ifndef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE

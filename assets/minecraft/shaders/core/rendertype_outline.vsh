@@ -24,6 +24,7 @@ layout(location = 2) flat out int zoneDataIndex;
 layout(location = 3) out float zoneDataValue;
 layout(location = 4) flat out int blackHoleKind;
 
+#include <lbc:chess_mesh.glsl>
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
     vertexColor = Color;
@@ -31,11 +32,20 @@ void main() {
     zoneDataIndex = -1;
     zoneDataValue = 0.0;
     blackHoleKind = -1;
+    vec4 chessData;float chessSkew;
+    if(lbc_chess_vertex(Sampler0,UV0,vec4(253,19,247,255)/255.0,chessData,chessSkew)) {
+        blackHoleKind=19;
+        texCoord0=lbc_chess_corner(chessData.g,chessSkew);
+        return;
+    }
     if(lbc_sun_sprite(Sampler0,UV0)) {
         vec3 center=(ModelViewMat*vec4(Position,1.0)).xyz;
         blackHoleKind=18;
-        vec2 pixel=vec2(ScreenSize.x-2.0,0.0)+lbc_sun_corner()*vec2(2.0,1.0);
-        gl_Position=length(center)<100.0?vec4(pixel/ScreenSize*2.0-1.0,0,1):vec4(2,2,2,1);
+        vertexColor=vec4(center,1.0);
+        vec2 clip=lbc_sun_corner()*2.0-1.0;
+        vec4 unprojected=inverse(ProjMat)*vec4(clip,1.0,1.0);
+        texCoord0=unprojected.xy/(-unprojected.z);
+        gl_Position=vec4(clip,0,1);
         return;
     }
     int blackHoleSlot = lbc_bh_slot(Color.rgb);

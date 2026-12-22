@@ -28423,5 +28423,30 @@
         "attenuation_distance": 24
       }
     ]
+  },
+  "chess.ambience": {
+    "sounds": [
+      {
+        "name": "skywars2:chess/aberrant_receptacle",
+        "stream": true,
+        "attenuation_distance": 1000000000
+      }
+    ]
+  },
+  "chess.check": {
+    "sounds": [
+      {
+        "name": "skywars2:chess/check",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "chess.capture": {
+    "sounds": [
+      {
+        "name": "skywars2:chess/capture",
+        "attenuation_distance": 64
+      }
+    ]
   }
 }

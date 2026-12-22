@@ -3,6 +3,9 @@
 
 #include <minecraft:dynamictransforms.glsl>
 #include <minecraft:globals.glsl>
+#include <minecraft:projection.glsl>
+#include <lbc:cunny_sun_art.glsl>
+#include <lbc:cunny_sun_corona.glsl>
 #include <lbc:zone_data.glsl>
 #include <lbc:black_hole_data.glsl>
 #include <lbc:nuclear_data.glsl>
@@ -21,7 +24,38 @@ layout(location = 4) flat in int blackHoleKind;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
-    if(blackHoleKind==18){fragColor=vec4(83.0,85.0,78.0,0.0)/255.0;return;}
+    if(blackHoleKind==19) {
+        if(texCoord0.x<-.00001 || texCoord0.y<-.00001 || texCoord0.x+texCoord0.y>1.00001) discard;
+        fragColor=vertexColor;
+        return;
+    }
+    if(blackHoleKind==18){
+        vec3 center=vertexColor.rgb;
+        bool corner=gl_FragCoord.x>=ScreenSize.x-2.0&&(gl_FragCoord.y<1.0||gl_FragCoord.y>=ScreenSize.y-1.0);
+        if(length(center)<100.0){
+            if(!corner)discard;
+            fragColor=vec4(83.0,85.0,78.0,0.0)/255.0;return;
+        }
+        // Existing transport rows and inside flags must survive every Sun draw.
+        if(corner||(gl_FragCoord.y<1.0&&gl_FragCoord.x<57.0)||
+           lbc_hakurei_reserved(gl_FragCoord.xy,ScreenSize)||
+           lbc_smoke_reserved_pixel(gl_FragCoord.xy,ScreenSize)||
+           lbc_weapon_spread_reserved(gl_FragCoord.xy,ScreenSize)||
+           lbc_signed_glow_reserved(gl_FragCoord.xy,ScreenSize)||
+           lbc_bh_reserved_pixel(gl_FragCoord.xy,ScreenSize)||
+           lbc_nuclear_reserved_pixel(gl_FragCoord.xy,ScreenSize))discard;
+        vec3 ray=normalize(vec3(texCoord0,-1.0));
+        float radius=max(100.0,length(center)*2.0/(ScreenSize.y*abs(ProjMat[1][1])));
+        if(length(cross(ray,center))<=radius)discard;
+        float hit;
+        vec4 sun=lbc_sun_art(center,ray,GameTime*1200.0,radius,transpose(mat3(ModelViewMat)),hit);
+        vec4 clip=ProjMat*vec4(ray*max(0.05,hit),1.0);
+        float depth=clip.z/clip.w;
+        #ifndef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
+        depth=depth*0.5+0.5;
+        #endif
+        fragColor=lbc_sun_corona_pack(sun,clamp(depth,0.0,1.0));return;
+    }
     // Both vertical corners are reserved for the viewport-independent inside flag.
     if(gl_FragCoord.x>=ScreenSize.x-2.0 && (gl_FragCoord.y<1.0 || gl_FragCoord.y>=ScreenSize.y-1.0))discard;
 

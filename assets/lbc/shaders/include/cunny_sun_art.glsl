@@ -11,7 +11,7 @@ float lbc_sun_turbulence(vec3 p,float t){
 }
 // Analytic sphere with an angular particle field. Each ray begins on the
 // surface limb, travels outward, and decelerates exponentially; its tail shrinks.
-vec4 lbc_sun_art(vec3 center,vec3 ray,float time,float radius,out float hit){
+vec4 lbc_sun_art(vec3 center,vec3 ray,float time,float radius,mat3 viewToWorld,out float hit){
     if(length(center)<100.0){hit=0.0;return vec4(1);}
     float along=dot(center,ray);
     if(along<=0.0)discard;
@@ -21,17 +21,20 @@ vec4 lbc_sun_art(vec3 center,vec3 ray,float time,float radius,out float hit){
     hit=along;
     if(b<=1.0){
         hit=along-radius*sqrt(max(0.0,1.0-b*b));
-        vec3 n=normalize(ray*hit-center);
+        // The intersection is in view space; plasma must stay on the world surface.
+        vec3 n=normalize(viewToWorld*(ray*hit-center));
         float noise=lbc_sun_turbulence(n*15.0,time*3.0);
         float edge=pow(b,8.0);
         vec3 hot=mix(vec3(1.0,0.93,0.58),vec3(1.0),smoothstep(-0.45,0.35,noise));
         hot=mix(hot,vec3(1.0,0.66,0.08),edge*0.52);
         return vec4(hot,1.0);
     }
-    vec3 axis=normalize(center);
+    // The limb field also uses world axes, so camera pitch cannot spin streaks.
+    vec3 axis=normalize(viewToWorld*center);
+    vec3 worldClosest=viewToWorld*closest;
     vec3 right=normalize(cross(axis,abs(axis.y)<0.98?vec3(0,1,0):vec3(1,0,0)));
     vec3 up=cross(right,axis);
-    float angle=atan(dot(closest,up),dot(closest,right));
+    float angle=atan(dot(worldClosest,up),dot(worldClosest,right));
     float cell=(angle/6.283185307+0.5)*384.0;
     float id=floor(cell), seed=lbc_sun_hash(id);
     float age=fract(time*(1.3+seed*0.8)+seed*31.0);
