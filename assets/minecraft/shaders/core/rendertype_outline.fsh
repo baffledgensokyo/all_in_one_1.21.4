@@ -24,11 +24,6 @@ layout(location = 4) flat in int blackHoleKind;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
-    if(blackHoleKind==19) {
-        if(texCoord0.x<-.00001 || texCoord0.y<-.00001 || texCoord0.x+texCoord0.y>1.00001) discard;
-        fragColor=vertexColor;
-        return;
-    }
     if(blackHoleKind==18){
         vec3 center=vertexColor.rgb;
         bool corner=gl_FragCoord.x>=ScreenSize.x-2.0&&(gl_FragCoord.y<1.0||gl_FragCoord.y>=ScreenSize.y-1.0);
@@ -69,6 +64,7 @@ void main() {
             if (blackHoleKind == 6) header = vec3(83,77,75);
             if (blackHoleKind == 7) header = vec3(72, 83, 1);
             if (blackHoleKind == 8) header = vec3(72, 83, 2);
+            if (blackHoleKind == 9) header=vec3(71,66,82);
             fragColor = vec4(header / 255.0, 0.0);
         } else {
             uint bits = floatBitsToUint(zoneDataValue);

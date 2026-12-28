@@ -86,13 +86,21 @@ vec4 calculateFinalColor(vec4 color, bool bypassLighting, bool bypassFog, bool p
 void main() {
     lbcSunFragmentCoord=gl_FragCoord;
     gl_FragDepth=gl_FragCoord.z;
-    if(zoneMaterial==19) {
-        if(meditationWarningQuadCoord.x<-.00001 || meditationWarningQuadCoord.y<-.00001 || meditationWarningQuadCoord.x+meditationWarningQuadCoord.y>1.00001) discard;
-        vec4 chess=vertexColor*ColorModulator;
+    if(zoneMaterial==20) {
+        if(!gl_FrontFacing)discard;
+        vec4 ice=texture(Sampler0,texCoord0);
+        if(zoneRelativePosition.z>0.0) {
+            // Discard the covered square, leaving only genuinely exposed ledges.
+            // A narrow feather absorbs quantized yaw and display interpolation.
+            float edge=max(abs(zoneRelativePosition.x),abs(zoneRelativePosition.y))-zoneRelativePosition.z;
+            ice.a*=smoothstep(-0.012,0.018+0.02*zoneRelativePosition.z,edge);
+        }
+        ice.a*=ColorModulator.a;
+        if(ice.a<0.001)discard;
         #ifdef OIT_ALPHA_ONLY
-        executeAlphaOnlyPhase(gl_FragCoord.z,chess.a);
+        executeAlphaOnlyPhase(gl_FragCoord.z,ice.a);
         #else
-        fragColor=calculateFinalColor(chess,true,false,false);
+        fragColor=calculateFinalColor(ice,true,false,false);
         #endif
         return;
     }

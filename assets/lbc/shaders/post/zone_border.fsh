@@ -172,6 +172,8 @@ vec3 renderZone(vec3 color, ZoneRay ray, ZoneRay rayX, ZoneRay rayY, vec3 surfac
     return color;
 }
 
+#include <skywars2:gingerbread.glsl>
+
 void main() {
     vec4 scene = texture(SceneSampler, texCoord);
     fragColor = scene;
@@ -199,6 +201,11 @@ void main() {
     #endif
     vec4 scenePosition = zoneInverseViewProjection * vec4(ndc, sceneDepth, 1.0);
     bool finiteDepth = deviceDepth > 0.0 && abs(scenePosition.w) >= 1e-7;
+    if(zoneInfo.x < -0.5) {
+        vec3 relative=scenePosition.xyz/(finiteDepth?scenePosition.w:1.0);
+        fragColor=vec4(gingerbreadScene(scene.rgb,zoneCenter,direction,finiteDepth,relative),scene.a);
+        return;
+    }
     vec3 surfacePosition = scenePosition.xyz / (finiteDepth ? scenePosition.w : 1.0);
     float sceneDistance = finiteDepth ? dot(surfacePosition - origin, direction) : 1e30;
     // D32_FLOAT precision is in device depth, not metres. Propagate a few ULPs

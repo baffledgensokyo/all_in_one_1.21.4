@@ -26,6 +26,27 @@
           "sampler_name": "SceneDepth",
           "target": "minecraft:main",
           "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Pryanik",
+          "location": "skywars2:ginger_sun",
+          "width": 1254,
+          "height": 1254,
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Mountains",
+          "location": "skywars2:ginger_sky",
+          "width": 1774,
+          "height": 887,
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Crust",
+          "location": "skywars2:ginger_tile",
+          "width": 16,
+          "height": 16,
+          "bilinear": false
         }
       ],
       "output": "zone_scene"

@@ -1,0 +1,88 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "ice": {
+      "sprite": "minecraft:item/snowferz_ring",
+      "force_translucent": true
+    },
+    "particle": "#ice"
+  },
+  "elements": [
+    {
+      "from": [
+        -7.2,
+        6,
+        -7.2
+      ],
+      "to": [
+        23.2,
+        10,
+        23.2
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.001,
+            6,
+            15.2,
+            8
+          ],
+          "texture": "#ice",
+          "tintindex": 2
+        },
+        "east": {
+          "uv": [
+            0.001,
+            8,
+            15.2,
+            10
+          ],
+          "texture": "#ice",
+          "tintindex": 2
+        },
+        "south": {
+          "uv": [
+            0.001,
+            10,
+            15.2,
+            12
+          ],
+          "texture": "#ice",
+          "tintindex": 2
+        },
+        "west": {
+          "uv": [
+            0.001,
+            12,
+            15.2,
+            14
+          ],
+          "texture": "#ice",
+          "tintindex": 2
+        },
+        "up": {
+          "uv": [
+            0.001,
+            0.001,
+            15.2,
+            15.2
+          ],
+          "texture": "#ice",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            0.001,
+            0.001,
+            15.2,
+            15.2
+          ],
+          "texture": "#ice",
+          "tintindex": 1
+        }
+      },
+      "light_emission": 15
+    }
+  ]
+}

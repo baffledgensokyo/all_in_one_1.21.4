@@ -50,6 +50,36 @@ void main() {
         bool black = all(lessThan(abs(vertexColor.rgb), vec3(0.001)));
         // Opacity is deliberately unrestricted: accessibility settings can
         // override both the usual 0.3 body alpha and the 0.4 title alpha.
+        // ChatComponent translates by 4 and fills from -4 through width + 8.
+        // Match the native row grid without removing the input bar or tag stripe.
+        float span = upper.x - lower.x;
+        // The apparent TAB dividers are gaps between eight-pixel cells.
+        // Retain the continuous panel underneath. Check the TPS header,
+        // row pitch, centred columns and native tint before hiding a cell.
+        bool tabTint = all(equal(ivec4(round(vertexColor * 255.0)), ivec4(255,255,255,32)));
+        if (aligned && (tabTint || black) && abs(height - 8.0) < 0.05 && span >= 12.95) {
+            float row = round((lower.y - 20.0) / 9.0);
+            float w = round(span);
+            if (row >= 0.0 && row < 20.0 && abs(lower.y - 20.0 - 9.0 * row) < 0.05 && abs(w - span) < 0.05) {
+                for (int columns = 1; columns <= 4; ++columns) {
+                    if (w * float(columns) > sidebarGuiSize.x - 50.0) break;
+                    float full = w * float(columns) + 5.0 * float(columns - 1);
+                    float left = floor(sidebarGuiSize.x * 0.5) - floor(full * 0.5);
+                    float column = round((lower.x - left) / (w + 5.0));
+                    if (column >= 0.0 && column < float(columns)
+                            && abs(lower.x - left - column * (w + 5.0)) < 0.05) discard;
+                }
+            }
+        }
+        float bottom = sidebarGuiSize.y - 40.0;
+        if (black && aligned && abs(lower.x) < 0.25 && span >= 40.0 && span <= 333.25
+                && upper.y <= bottom + 0.05 && height >= 0.05 && height <= 18.05) {
+            // The chat origin is rounded down before scaling, within one GUI pixel.
+            float offset = bottom - upper.y;
+            float row = floor((offset + 0.06) / height);
+            float residual = offset - row * height;
+            if (residual >= -0.06 && residual <= min(1.0, height / 9.0) + 0.06) discard;
+        }
         if (black && aligned && rightEdge && sidebarWidth && (body || title)) discard;
     }
     vec4 color = vertexColor;

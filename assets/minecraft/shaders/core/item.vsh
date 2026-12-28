@@ -1,6 +1,8 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
+#include <minecraft:globals.glsl>
+#include <skywars2:igor.glsl>
 #include <minecraft:light.glsl>
 #include <minecraft:fog.glsl>
 #include <minecraft:dynamictransforms.glsl>
@@ -53,7 +55,38 @@ layout(location = 8) flat out float atlasGlitchCode;
 
 #include <lbc:phone_hd_pixels.glsl>
 #include <lbc:cunny_sun_data.glsl>
-#include <lbc:chess_mesh.glsl>
+// Snowferz: bounds in a neighbouring ring's local XZ plane. Cap tints
+// carry (level, face, epoch), with no new per-tick metadata or varyings.
+vec2 lbc_snowferz_turn(vec2 p, float a) {
+    float c=cos(a), s=sin(a);
+    return vec2(c*p.x-s*p.y, s*p.x+c*p.y);
+}
+
+bool lbc_snowferz_ice(ivec4 c) {
+    return all(equal(c,ivec4(224,255,255,193))) || all(equal(c,ivec4(143,225,249,139)))
+        || all(equal(c,ivec4(102,193,248,134))) || all(equal(c,ivec4(166,238,255,158)))
+        || all(equal(c,ivec4(114,208,251,90))) || all(equal(c,ivec4(72,178,231,96)));
+}
+
+vec3 lbc_snowferz_cap(ivec3 tint, vec2 corner) {
+    int layer = (tint.r-208)/2;
+    int stepY = (tint.r & 1)==0 ? 1 : -1;
+    int neighbour = layer+stepY;
+    if (neighbour<0 || neighbour>=20) return vec3(0.0);
+    float start = float((tint.g-208)*50+tint.b-206);
+    float age = mod(GameTime*24000.0-start+1200.0,2400.0)-1200.0;
+    float i=float(layer), j=float(neighbour);
+    // DisplayRenderer rotates by -yaw around Y, then ItemDisplay adds pi.
+    // FaceInfo orders the lower quad with reversed Z relative to the upper.
+    vec2 p = (corner*2.0-1.0)*vec2(1.0,float(stepY))*(0.1*(i+1.0));
+    float diff = radians((i-j)*(25.0-1.05*age));
+    float yaw = radians(j*25.0+age*(25.05-1.05*j));
+    float orbit = radians(6.9*age)-yaw;
+    vec2 delta = lbc_snowferz_turn(vec2(0.04+0.012*j,0.0),orbit-0.28*j)
+               - lbc_snowferz_turn(vec2(0.04+0.012*i,0.0),orbit-0.28*i);
+    return vec3(lbc_snowferz_turn(p,diff)+delta,0.1*(j+1.0));
+}
+
 void main() {
     // Private shader-off warning: clip only the reserved marker.
     if (all(equal(ivec3(round(Color.rgb * 255.0)), ivec3(254, 1, 251))) && all(equal(ivec4(round(textureLod(Sampler0, UV0, 0.0) * 255.0)), ivec4(0, 0, 1, 255)))) {
@@ -112,15 +145,6 @@ void main() {
     #endif
     #endif
 
-    vec4 chessData;float chessSkew;
-    if(lbc_chess_vertex(Sampler0,UV0,Color,chessData,chessSkew)) {
-        zoneMaterial=19;
-        zoneRelativePosition=Position;
-        vertexColor=vec4((chessData.b<41.5/255.0?vec3(.90,.86,.75):vec3(.19,.21,.25))*chessData.r,Color.a);
-        meditationWarningQuadCoord=lbc_chess_corner(chessData.g,chessSkew);
-        tmtTintSeed.z=0u;
-        return;
-    }
     if(lbc_sun_sprite(Sampler0,UV0)) {
         zoneMaterial=18;
         zoneRelativePosition=(ModelViewMat*vec4(Position,1.0)).xyz;
@@ -134,6 +158,11 @@ void main() {
     zoneMaterial = all(equal(ivec3(round(Color.rgb * 255.0)), LBC_ZONE_TINT)) ? 1 : 0;
     zoneRelativePosition = Position;
     ivec3 itemTint = ivec3(round(Color.rgb * 255.0));
+    // The unshaded suffix quad addresses the first tile of the shared sheet.
+    if (all(equal(itemTint, ivec3(254, 186, 1)))) {
+        texCoord0 += igorOffset(GameTime) / vec2(textureSize(Sampler0, 0));
+        vertexColor = vec4(1.0, 1.0, 1.0, Color.a);
+    }
     if (all(equal(itemTint, LBC_HAKUREI_TINT)) && lbc_hakurei_sprite(Sampler0, UV0)) {
         // Sphere references travel only through the outline buffer, including during OIT.
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -161,6 +190,13 @@ void main() {
     // This uses the existing integer channel and adds no varying locations.
     ivec2 radarSize = textureSize(Sampler0, 0);
     ivec4 radarTag = ivec4(round(texelFetch(Sampler0, clamp(ivec2(UV0 * vec2(radarSize)), ivec2(0), radarSize - 1), 0) * 255.0));
+    // Require both the reserved model tint and the exact six-colour ice palette.
+    bool snowSide=all(equal(itemTint,ivec3(248,254,250)));
+    if ((snowSide || (itemTint.r>=208 && itemTint.r<248 && itemTint.g>=208 && itemTint.b>=206))
+            && lbc_snowferz_ice(radarTag)) {
+        zoneMaterial=20;
+        zoneRelativePosition=snowSide ? vec3(0.0) : lbc_snowferz_cap(itemTint,meditationWarningQuadCoord);
+    }
     bool radarSprite = all(equal(radarTag, ivec4(17,19,23,253)));
     if (radarSprite && (all(equal(itemTint, ivec3(27,229,199))) || all(equal(itemTint, ivec3(27,229,200))))) {
         zoneMaterial = itemTint.b == 199 ? 2 : 3;

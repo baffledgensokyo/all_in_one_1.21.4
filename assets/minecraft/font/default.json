@@ -1179,6 +1179,15 @@
             "chars": [
                 "\uE178"
             ]
+        },
+        {
+            "type": "bitmap",
+            "file": "minecraft:font/icons/blizzard.png",
+            "ascent": 8,
+            "height": 8,
+            "chars": [
+                "\uE20A"
+            ]
         }
     ]
 }

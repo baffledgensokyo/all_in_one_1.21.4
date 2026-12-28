@@ -24,7 +24,6 @@ layout(location = 2) flat out int zoneDataIndex;
 layout(location = 3) out float zoneDataValue;
 layout(location = 4) flat out int blackHoleKind;
 
-#include <lbc:chess_mesh.glsl>
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
     vertexColor = Color;
@@ -32,12 +31,6 @@ void main() {
     zoneDataIndex = -1;
     zoneDataValue = 0.0;
     blackHoleKind = -1;
-    vec4 chessData;float chessSkew;
-    if(lbc_chess_vertex(Sampler0,UV0,vec4(253,19,247,255)/255.0,chessData,chessSkew)) {
-        blackHoleKind=19;
-        texCoord0=lbc_chess_corner(chessData.g,chessSkew);
-        return;
-    }
     if(lbc_sun_sprite(Sampler0,UV0)) {
         vec3 center=(ModelViewMat*vec4(Position,1.0)).xyz;
         blackHoleKind=18;
@@ -60,7 +53,8 @@ void main() {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
     }
-    if (hakureiSphere || smokeSlot >= 0 || weaponSpread || signedGlowSlot >= 0 || blackHoleSlot >= 0 || nuclearSlot >= 0 || all(equal(ivec3(round(Color.rgb * 255.0)), LBC_ZONE_GLOW))) {
+    bool pastry=all(equal(glow,ivec3(233,77,122)));
+    if (pastry || hakureiSphere || smokeSlot >= 0 || weaponSpread || signedGlowSlot >= 0 || blackHoleSlot >= 0 || nuclearSlot >= 0 || all(equal(ivec3(round(Color.rgb * 255.0)), LBC_ZONE_GLOW))) {
         int tag = lbc_zone_tag(UV0, textureSize(Sampler0, 0));
         if (tag < LBC_ZONE_DATA_PIXELS) {
             zoneDataIndex = tag;
@@ -72,6 +66,7 @@ void main() {
             if(weaponSpread) blackHoleKind=5;
             if(smokeSlot>=0) blackHoleKind=6;
             if (hakureiSphere) blackHoleKind = glow.g == 161 ? 7 : 8;
+            if(pastry)blackHoleKind=9;
             int field = tag / 2;
             if (field < 12) {
                 // CPU-transformed reference points already include scale,
@@ -104,6 +99,7 @@ void main() {
             if(weaponSpread) row=float(LBC_WEAPON_SPREAD_ROW);
             if(smokeSlot>=0) row=float(LBC_SMOKE_FIRST_ROW+smokeSlot);
             if (hakureiSphere) row = float(LBC_HAKUREI_FIRST_ROW + hakureiSlot);
+            if(pastry)row=95.0;
             vec2 pixel = vec2(float(tag), row) + edge;
             gl_Position = vec4(pixel / ScreenSize * 2.0 - 1.0, 0.0, 1.0);
         } else {

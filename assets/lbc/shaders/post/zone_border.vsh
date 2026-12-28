@@ -110,6 +110,27 @@ void readHakureiSpheres(ivec2 size) {
     }
 }
 
+// Read the projection from the existing 57-pixel camera transport. Row 95
+// follows the last Hakurei slot. No player effect or terrain shader is required.
+void readGingerbread(ivec2 size) {
+    if(size.x<57 || size.y<192)return;
+    for(int i=0;i<2;++i){
+        int row=i==0?95:size.y-96;
+        if(any(notEqual(ivec3(round(texelFetch(ZoneDataSampler,ivec2(56,row),0).rgb*255.0)),ivec3(71,66,82))))continue;
+        bool valid=true;
+        vec3 basis[4];
+        for(int p=0;p<4;++p)for(int a=0;a<3;++a)basis[p][a]=zoneFloat(3*p+a,row,valid);
+        mat4 inv=readInverseViewProjection(row,valid);
+        if(!valid)return;
+        float age=round(distance(basis[1],basis[0]))-1.0;
+        if(age<0.0||age>1167.0)return;
+        zoneInverseViewProjection=inv;
+        zoneCenter=vec3(-age-1.0,distance(basis[2],basis[0])-361.0,distance(basis[3],basis[0])-361.0);
+        zoneInfo=vec4(-1.0,-100000.0,0.0,0.0);
+        return;
+    }
+}
+
 void main() {
     vec2 uv = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
     gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
@@ -123,4 +144,5 @@ void main() {
     ivec2 size = textureSize(ZoneDataSampler, 0);
     readZone(size);
     readHakureiSpheres(size);
+    readGingerbread(size);
 }
