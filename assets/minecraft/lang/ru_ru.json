@@ -4,6 +4,7 @@
   "skywars2.quick.no_carpet": "Для игры с ботами на сервере нужен Carpet.",
   "skywars2.quick.plastic_won": "Пластмассовый мир победил...",
   "skywars2.quick.failed": "Не удалось заполнить карту ботами. Игра отменена.",
+  "skywars2.gui.settings.auto_join_first_lobby": "Автоматический вход в 1 лобби",
   "skywars2.rooms.quick": "Быстрая игра",
   "skywars2.rooms.number": "Сервер %s",
   "skywars2.rooms.loading": "Подготовка",

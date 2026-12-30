@@ -10,6 +10,7 @@
   "skywars2.new_year.suffix_31.name": "\u0420\u044b\u0431\u0430",
   "skywars2.new_year.suffix_32.name": "\u0421\u043e\u0431",
   "skywars2.new_year.suffix_33.name": "\u041a\u043e\u0440\u0440\u0435\u043a\u0446\u0438\u044f",
+  "skywars2.gui.settings.auto_join_first_lobby": "Автоматический вход в 1 лобби",
   "skywars2.rooms.quick": "Быстрая игра",
   "skywars2.rooms.number": "Сервер %s",
   "skywars2.rooms.loading": "Подготовка",

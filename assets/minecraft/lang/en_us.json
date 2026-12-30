@@ -4,6 +4,7 @@
   "skywars2.quick.no_carpet": "Carpet is required on the server for bot games.",
   "skywars2.quick.plastic_won": "The plastic world won...",
   "skywars2.quick.failed": "Could not fill the map with bots. Match cancelled.",
+  "skywars2.gui.settings.auto_join_first_lobby": "Automatically join lobby 1",
   "skywars2.rooms.quick": "Quick play",
   "skywars2.rooms.number": "Server %s",
   "skywars2.rooms.loading": "Preparing",
