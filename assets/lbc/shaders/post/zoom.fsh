@@ -65,13 +65,16 @@ void main() {
         vec2 a=abs(p);
         float corner=scopeStroke(edge,8.0*s)*float(min(a.x,a.y)>halfSize-34.0*s);
         scopePaint(color,accent,corner,amount);
-        float rail=scopeLine(p,vec2(-halfSize+20.0*s,-55.0*s),
-                              vec2(-halfSize+20.0*s,55.0*s),2.0*s);
-        scopePaint(color,pale,rail,amount*0.7);
-        for(int i=-3;i<=3;i++) {
-            float tick=scopeLine(p,vec2(-halfSize+20.0*s,float(i)*16.0*s),
-                                  vec2(-halfSize+29.0*s,float(i)*16.0*s),2.0*s);
-            scopePaint(color,accent,tick,amount);
+        // Only the short rail can draw any of its seven etched marks.
+        if(abs(p.x+halfSize-24.5*s)<=7.0*s && abs(p.y)<=57.0*s) {
+            float rail=scopeLine(p,vec2(-halfSize+20.0*s,-55.0*s),
+                                  vec2(-halfSize+20.0*s,55.0*s),2.0*s);
+            scopePaint(color,pale,rail,amount*0.7);
+            for(int i=-3;i<=3;i++) {
+                float tick=scopeLine(p,vec2(-halfSize+20.0*s,float(i)*16.0*s),
+                                      vec2(-halfSize+29.0*s,float(i)*16.0*s),2.0*s);
+                scopePaint(color,accent,tick,amount);
+            }
         }
     } else {
         // Magnum: interrupted cyan cross and angular lock-on diamond.
@@ -84,6 +87,8 @@ void main() {
         scopePaint(color,accent,lock,amount*0.9);
         float fontSize=max(2.0,3.0*s);
         // Three simple reference marks above aim. Shot four follows three kicks.
+        // Skip the seven-segment digit loops outside each tick/arrow and its
+        // single-digit angle label. Bounds include antialiasing and the degree dot.
         for(int i=0;i<3;i++) {
             int degrees=(i+1)*3;
             float y=OutSize.y*0.5*tan(radians(float(degrees)))/
@@ -95,6 +100,7 @@ void main() {
             if(available<2.0*s) {
                 // Separate warning only when the actual angle is outside the lens.
                 q=p-vec2(halfSize*0.30,-halfSize*0.06-float(i)*11.0*fontSize);
+                if(abs(q.y)>5.0*fontSize || q.x< -7.0*fontSize || q.x>15.0*fontSize)continue;
                 float arrow=max(scopeLine(q,vec2(-5,-1)*s,vec2(0,4)*s,max(1.5,1.5*s)),
                                 scopeLine(q,vec2(0,4)*s,vec2(5,-1)*s,max(1.5,1.5*s)));
                 scopePaint(color,mark,arrow,amount);
@@ -102,6 +108,7 @@ void main() {
                            degrees,fontSize,mark,amount);
                 continue;
             }
+            if(abs(q.x)>21.0*fontSize || q.y>5.0*fontSize || q.y< -12.0*fontSize)continue;
             // Slightly shorten the topmost tick if it is close to the diamond tip.
             float halfWidth=min(22.0*s,available);
             float tick=scopeLine(q,vec2(-halfWidth,0),vec2(halfWidth,0),2.0);
@@ -118,12 +125,15 @@ void main() {
             scopeLabel(color,q-labelOrigin,degrees,fontSize,i==1?accent:mark,amount);
         }
         // Short illuminated divisions on the lower diagonal edges.
-        for(int i=1;i<=4;i++) {
-            float d=float(i)*13.0*s;
-            vec2 q=vec2(abs(p.x),p.y);
-            float tick=scopeLine(q,vec2(halfSize*0.5-d,-halfSize*0.5-d),
-                                  vec2(halfSize*0.5-d+5.0*s,-halfSize*0.5-d+5.0*s),2.0*s);
-            scopePaint(color,accent,tick,amount*0.7);
+        // The divisions lie 8..52 scaled pixels along each edge, plus the stroke.
+        if(abs(abs(p.x)-halfSize*0.5+30.0*s)<=25.0*s && abs(p.y+halfSize*0.5+30.0*s)<=25.0*s) {
+            for(int i=1;i<=4;i++) {
+                float d=float(i)*13.0*s;
+                vec2 q=vec2(abs(p.x),p.y);
+                float tick=scopeLine(q,vec2(halfSize*0.5-d,-halfSize*0.5-d),
+                                      vec2(halfSize*0.5-d+5.0*s,-halfSize*0.5-d+5.0*s),2.0*s);
+                scopePaint(color,accent,tick,amount*0.7);
+            }
         }
     }
     fragColor=vec4(color,original.a);

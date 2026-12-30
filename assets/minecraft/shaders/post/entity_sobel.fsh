@@ -2,8 +2,6 @@
 #extension GL_ARB_separate_shader_objects : require
 
 #define WIDTH 2
-#include <lbc:exoperso_bloom.glsl>
-#include <lbc:cunny_sun_corona.glsl>
 
 uniform sampler2D InSampler;
 
@@ -16,9 +14,10 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
-vec4 outlineSample(vec2 uv) {
-    vec4 value = texture(InSampler, uv);
-    return (lbc_exoperso_record(value)||lbc_sun_corona_record(value)) ? vec4(0.0) : value;
+// The two payload tags occupy just the high nibble of alpha (0xA or 0xB).
+float outlineAlpha(float alpha) {
+    uint tag = uint(round(clamp(alpha, 0.0, 1.0)*255.0)) >> 4u;
+    return (tag == 10u || tag == 11u) ? 0.0 : alpha;
 }
 void main() {
     // Preserve the Sun inside flag through the native outline blit, which runs
@@ -32,7 +31,8 @@ void main() {
         }
         if(sunInside){fragColor=vec4(83.0/255.0,85.0/255.0,78.0/255.0,1.0);return;}
     }
-    vec4 center = outlineSample(texCoord);
+    vec4 center = texture(InSampler, texCoord);
+    center.a = outlineAlpha(center.a);
     if (center.a <= 0.0001) {
         fragColor = vec4(0.0);
         return;
@@ -41,15 +41,13 @@ void main() {
     vec2 oneTexel = 1.0 / InSize;
     float edgeStrength = 0.0;
 
-
-
     for (int x = -WIDTH; x <= WIDTH; x++) {
         for (int y = -WIDTH; y <= WIDTH; y++) {
             if (x == 0 && y == 0) {
                 continue;
             }
 
-            float nearAlpha = outlineSample(texCoord + vec2(float(x), float(y)) * oneTexel).a;
+            float nearAlpha = outlineAlpha(texture(InSampler, texCoord + vec2(float(x), float(y)) * oneTexel).a);
             edgeStrength = max(edgeStrength, abs(center.a - nearAlpha));
         }
     }
