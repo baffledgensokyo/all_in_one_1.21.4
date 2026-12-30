@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "skywars2:font/new_drop/suffix_32.png",
+      "height": 16,
+      "ascent": 11,
+      "chars": [
+        "\ue000"
+      ]
+    }
+  ]
+}

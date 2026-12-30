@@ -29987,6 +29987,33 @@
       }
     ]
   },
+  "death.bafledpuknul": {
+    "sounds": [
+      {
+        "name": "skywars2:death/bafledpuknul",
+        "stream": false
+      }
+    ]
+  },
+  "death.owner_17": {
+    "sounds": [
+      {
+        "name": "skywars2:death/bafledpuknul",
+        "stream": false,
+        "attenuation_distance": 65536
+      }
+    ]
+  },
+  "win.spiral": {
+    "sounds": [
+      {
+        "name": "skywars2:win/spiral",
+        "stream": false,
+        "preload": true,
+        "attenuation_distance": 65536
+      }
+    ]
+  },
   "gingerbread.win": {
     "sounds": [
       {
