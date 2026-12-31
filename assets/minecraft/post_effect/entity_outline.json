@@ -230,7 +230,7 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "minecraft:post/entity_sobel",
+      "fragment_shader": "lbc:post/outline_horizontal",
       "inputs": [
         {
           "sampler_name": "In",
@@ -241,27 +241,13 @@
     },
     {
       "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "minecraft:post/blit",
+      "fragment_shader": "lbc:post/outline_vertical",
       "inputs": [
         {
           "sampler_name": "In",
           "target": "swap"
         }
       ],
-      "uniforms": {
-        "BlitConfig": [
-          {
-            "name": "ColorModulate",
-            "type": "vec4",
-            "value": [
-              1.0,
-              1.0,
-              1.0,
-              1.0
-            ]
-          }
-        ]
-      },
       "output": "minecraft:entity_outline"
     }
   ]
