@@ -2,7 +2,7 @@
   "gui_light": "front",
   "textures": {
     "particle": "skywars2:item/new_year_suffix_31",
-    "layer0": "skywars2:item/new_year_suffix_31"
+    "layer0": "skywars2:item/new_year_suffix_31_cycle"
   },
   "elements": [
     {

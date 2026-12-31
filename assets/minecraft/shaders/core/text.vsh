@@ -78,12 +78,18 @@ void main() {
         return;
     }
 #endif
-    if (all(equal(checkColor, ivec3(254, 186, 1)))) {
+    if (checkColor.r == 254 && checkColor.g == 186 && (checkColor.b == 1 || checkColor.b == 2)) {
         // One 240px glyph contains every pose. Atlas placement and batch
         // vertex order are independent of the two opposite font UV insets.
         vec2 corner = step(vec2(0.5), fract(UV0 * 256.0));
         vec2 origin = round(UV0 * 256.0) - corner * 240.0;
-        texCoord0 = (origin + igorOffset(GameTime) + 0.01 + corner * 79.98) / 256.0;
+        if (checkColor.b == 2) {
+            // The right column keeps the original advance. GameTime spans 24,000 ticks.
+            float row = mod(GameTime * 24000.0, 100.0) < 80.0 ? 0.0 : 120.0;
+            texCoord0 = (origin + vec2(120.0, row) + 0.01 + corner * 119.98) / 256.0;
+        } else {
+            texCoord0 = (origin + igorOffset(GameTime) + 0.01 + corner * 79.98) / 256.0;
+        }
         vertexColor = vec4(1.0, 1.0, 1.0, Color.a);
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
         vertexColor *= sample_lightmap(Sampler2, UV2);
