@@ -1,5 +1,6 @@
 {
     "providers": [
+        {"type": "reference", "id": "skywars2:sign_rows"},
         {
             "type": "bitmap",
             "file": "minecraft:font/icons/mana.png",

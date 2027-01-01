@@ -33,8 +33,7 @@ vec3 gingerbreadScene(vec3 scene,vec3 parameters,vec3 ray,bool surface,vec3 rela
     float tick=-parameters.x-1.0;
     float fade=smoothstep(0.0,24.0,tick);
     if(!surface){
-        vec3 sky=mix(scene,mix(vec3(.085,.044,.094),vec3(.39,.20,.13),
-                    1.0-smoothstep(0.0,.62,abs(ray.y))),fade);
+        vec3 sky;
         if(tick>=170.0){
             vec3 panorama=ray;
             if(tick>=607.0){
@@ -42,7 +41,9 @@ vec3 gingerbreadScene(vec3 scene,vec3 parameters,vec3 ray,bool surface,vec3 rela
                 panorama.xz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*ray.xz;
             }
             sky=pastrySky(panorama);
-        }
+        }else sky=mix(scene,mix(vec3(.085,.044,.094),vec3(.39,.20,.13),
+                    1.0-smoothstep(0.0,.62,abs(ray.y))),fade);
+        if(tick<=24.0)return sky;
         float appear=smoothstep(24.0,42.0,tick);
         sky=glazedOrb(sky,ray,radians(parameters.y),.33,appear);
         return glazedOrb(sky,ray,radians(parameters.z),.27,appear);
@@ -66,10 +67,12 @@ vec3 gingerbreadScene(vec3 scene,vec3 parameters,vec3 ray,bool surface,vec3 rela
     vec3 black=scene*(1.0-fade);
     if(tick<89.0)return black;
     vec2 uv=face.y>.5?world.xz:vec2(face.x>.5?world.z:world.x,-world.y);
-    vec3 cell=floor(world-ray*.006);
     vec3 crust=texture(CrustSampler,fract(uv)).rgb;
     float light=dot(scene,vec3(.2126,.7152,.0722));
     vec3 baked=crust*(.51+.65*sqrt(max(light,0.0)))*dot(face,vec3(.87,1.12,.96));
+    // Last block finishes at 89 + 53 + 10 ticks.
+    if(tick>=152.0)return baked;
+    vec3 cell=floor(world-ray*.006);
     float seed=fract(dot(mod(cell,vec3(251)),vec3(.1031,.2697,.7391)));
     float start=89.0+53.0*seed;
     return mix(black,baked,smoothstep(start,start+10.0,tick));

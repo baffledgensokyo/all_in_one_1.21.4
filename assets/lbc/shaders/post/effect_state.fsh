@@ -89,6 +89,23 @@ void main() {
     ivec2 pixel=ivec2(gl_FragCoord.xy);
     int x=pixel.x,row=min(pixel.y,EFFECT_SIZE.y-1-pixel.y);
     fragColor=vec4(0.0);
+    // The persistent state target is mirrored vertically. Unused columns
+    // are always zero. Clear them before decoding either packet copy.
+    if(x>(row<LBC_NUCLEAR_FIRST_ROW?60:78))return;
+    if((row==0&&(x<24||x>=56))||(row==1&&x>=8))return;
+    bool nuclear=row>=LBC_NUCLEAR_FIRST_ROW;
+    int live=-1;
+    bool fading=false;
+    if(row>=LBC_BH_FIRST_ROW) {
+        live=currentRow(row);
+        if(nuclear&&live<0) {
+            live=currentRow(row+LBC_NUCLEAR_COUNT);
+            if(live<0)return; // No nuclear tail without a live or fading carrier.
+            fading=true;
+        }
+        // Only a previously live black hole can survive a missing packet.
+        if(live<0&&!header(ivec3(round(texelFetch(HistorySampler,ivec2(56,row),0).rgb*255.0)),row))return;
+    }
     bool history=all(equal(ivec4(round(texelFetch(HistorySampler,ivec2(7,1),0)*255.0)),ivec4(76,73,70,69)));
     float now=GameTime*1200.0;
     // ClientLevel game time advances locally but the server may correct it
@@ -112,18 +129,11 @@ void main() {
     }
     if(row==0) {
         if(x>=24&&x<56) {
-            int live=cameraRow();
-            fragColor=live>=0?vec4(vec3(rawBytes(x,live))/255.0,1.0):
+            int camera=cameraRow();
+            fragColor=camera>=0?vec4(vec3(rawBytes(x,camera))/255.0,1.0):
                                  (history?texelFetch(HistorySampler,ivec2(x,0),0):vec4(0.0));
         }
         return;
-    }
-    bool nuclear=row>=LBC_NUCLEAR_FIRST_ROW;
-    int live=currentRow(row);
-    bool fading=false;
-    if(nuclear&&live<0) {
-        live=currentRow(row+LBC_NUCLEAR_COUNT);
-        fading=live>=0;
     }
     float nuclearVisibility=1.0,nuclearDuration=NUCLEAR_FADE_OUT,nuclearTotal=0.0,serverAge=0.0;
     bool timedMain=false;

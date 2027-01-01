@@ -58,7 +58,11 @@ void main() {
         if (all(lessThan(abs(corner - round(corner)), vec2(0.0001))) &&
             all(greaterThanEqual(corner, vec2(0))) && all(lessThanEqual(corner, vec2(1)))) {
             ivec2 spriteOrigin = ivec2(round(UV0 * vec2(textureSize(Sampler0, 0)) - corner * 15.0));
-            if (vanillaCrosshair(spriteOrigin)) centeredCrosshairScale = ScreenSize / viewport;
+            if (vanillaCrosshair(spriteOrigin) && all(greaterThan(ScreenSize, vec2(0)))) {
+                // Preserve the actual GUI projection, including manual and Unicode
+                // scales. The weapon pass draws separate marks outside this sprite.
+                centeredCrosshairScale = ScreenSize / viewport;
+            }
         }
     }
 }

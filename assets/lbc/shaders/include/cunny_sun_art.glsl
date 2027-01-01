@@ -17,17 +17,28 @@ vec4 lbc_sun_art(vec3 center,vec3 ray,float time,float radius,mat3 viewToWorld,o
     if(along<=0.0)discard;
     vec3 closest=ray*along-center;
     float b=length(cross(ray,center))/radius;
+    // Subpixel filaments flicker between the opaque and corona passes.
+    // Keep a smooth, continuous limb below the screen-space sampling limit.
+    float pixels=0.5*radius*ScreenSize.y*abs(ProjMat[1][1])/length(center);
+    float detail=smoothstep(12.0,80.0,pixels);
     if(b>1.8)discard;
     hit=along;
     if(b<=1.0){
         hit=along-radius*sqrt(max(0.0,1.0-b*b));
         // The intersection is in view space; plasma must stay on the world surface.
         vec3 n=normalize(viewToWorld*(ray*hit-center));
-        float noise=lbc_sun_turbulence(n*15.0,time*3.0);
+        float noise=detail>0.0?detail*lbc_sun_turbulence(n*15.0,time*3.0):0.0;
         float edge=pow(b,8.0);
         vec3 hot=mix(vec3(1.0,0.93,0.58),vec3(1.0),smoothstep(-0.45,0.35,noise));
         hot=mix(hot,vec3(1.0,0.66,0.08),edge*0.52);
         return vec4(hot,1.0);
+    }
+    if(pixels<12.0){
+        float x=(b-1.0)*pixels;
+        float coverage=(1.0-smoothstep(0.0,0.80,b-1.0))*exp(-x*x*2.0);
+        float halo=0.60*exp(-(b-1.0)*17.0)+0.14*exp(-(b-1.0)*5.0);
+        float edge=coverage*(1.0-smoothstep(3.0,12.0,pixels));
+        return vec4(mix(vec3(1.0,0.43,0.015),vec3(1.0,0.8,0.43),edge),min(0.98,mix(halo,1.0,edge)));
     }
     // The limb field also uses world axes, so camera pitch cannot spin streaks.
     vec3 axis=normalize(viewToWorld*center);
@@ -40,8 +51,10 @@ vec4 lbc_sun_art(vec3 center,vec3 ray,float time,float radius,mat3 viewToWorld,o
     float age=fract(time*(1.3+seed*0.8)+seed*31.0);
     float travel=0.62*(1.0-exp(-age*5.0));
     float tail=0.17*exp(-age*4.0)+0.006;
-    float radial=exp(-pow((b-1.0-travel)/tail,2.0)*3.0);
-    float width=exp(-pow((fract(cell)-0.25-seed*0.5)/0.12,2.0));
+    float u=(b-1.0-travel)/tail;
+    float v=(fract(cell)-0.25-seed*0.5)/0.12;
+    float radial=detail*exp(-u*u*3.0);
+    float width=exp(-v*v);
     float streak=radial*width*(1.0-age);
     float glow=0.60*exp(-(b-1.0)*17.0)+0.14*exp(-(b-1.0)*5.0);
     float alpha=clamp(glow+streak,0.0,0.95);

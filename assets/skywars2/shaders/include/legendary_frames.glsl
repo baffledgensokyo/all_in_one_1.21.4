@@ -16,32 +16,114 @@ vec3 spectrum(float phase) {
     return mix(Spectrum[i], Spectrum[(i+1)%6], smoothstep(0.0,1.0,fract(hue))) / 255.0;
 }
 
-vec4 windCone(vec2 p, float ticks) {
-    // Two flared, curved wakes. Each ribbon rotates around the horizontal
-    // axis. Project Y and use depth to light the part facing the camera.
-    if (p.x>22.0) return vec4(0.0);
-    float y = p.y - 9.5;
-    float shade = -1.0;
-    for (int i=0; i<2; ++i) {
-        float u = p.x - float(i)*8.0;
-        if (u < 0.0) continue;
-        float s=u/(i==0?22.0:14.0);
-        float angle=ticks*0.31415927 - s*6.2831853 + float(i)*2.1;
-        vec2 axis = vec2(sin(angle),cos(angle));
-        // Ease around a rounded tip, then curl the tail back towards the rail.
-        float r=(i==0?7.0:4.2)*sqrt(1.0-(1.0-s)*(1.0-s));
-        float lift=sin(3.141593*s);
-        float bend=lift*(1.55*sin(6.2831853*s)+1.2*axis.x);
-        float side = y < 0.0 ? -1.0 : 1.0;
-        float edge=abs(abs(y)-r-side*bend);
-        if (edge<1.2) shade=max(shade,edge>0.8 ? 1.0 : floor(3.25+1.74*side*axis.y));
-        if (i==1 && abs(y-r*axis.x)<0.74) shade=max(shade,axis.y>0.0?5.0:0.0);
+// Project a curved ice funnel onto the font grid. Each cross-section
+// is an ellipse centred on the diagonal from the tip to the throat.
+int iceTwister(vec2 p,float ticks) {
+    const float L=17.24, rx=4.5, ry=8.1;
+    float spin=mod(ticks,8.0)*0.7853981634;
+    float bend=(sin(spin-0.36*p.x)+sin(p.x*0.44))*(1.0-smoothstep(3.0,12.0,p.x));
+    vec2 d=p-vec2(0.0,17.90+bend);
+    float a=dot(d,vec2(0.871,-0.491));
+    float b=dot(d,vec2(0.491,0.871));
+    float flare=0.53+0.47*smoothstep(0.0,15.0,a);
+    float lateral=b/flare;
+    vec2 disc=vec2((a-L)/rx,lateral/ry);
+    float radius=length(disc);
+    // Rotate the rim and the recessed spiral around the same axis.
+    // The near rim catches the light, the far side recedes into blue.
+    if (radius<1.13) {
+        vec2 radial=disc/max(0.01,radius);
+        float crest=dot(radial,vec2(cos(spin),-sin(spin)));
+        float rim=radius-0.075*crest-0.05*(2.0*crest*crest-1.0);
+        if (rim<1.0) {
+            if (rim>0.76) {
+                float light=3.45+1.45*crest-1.1*radial.x-0.57*radial.y;
+                if (crest>0.91 && rim<0.92) light=5.0;
+                return clamp(int(round(light)),1,5);
+            }
+            float phase=spin+7.5-10.0*radius;
+            float curl=dot(radial,vec2(cos(phase),-sin(phase)));
+            if (radius<0.18 || curl<0.0) return 0;
+            return curl>0.88?4:(curl>0.4?2:1);
+        }
     }
-    if (p.x>=20.0 && abs(y)>=6.0 && abs(y)<8.0) shade=max(shade,3.0);
-    vec2 spark = abs(p-vec2(3.0,4.0));
-    if (spark.x+spark.y <= step(0.45,sin(ticks*0.628319))) shade=5.0;
-    if (shade<0.0) return vec4(0.0);
-    return vec4(IceRamp[int(min(shade,5.0))]/255.0,1.0);
+
+    // Solve (a-L*t)^2/rx^2 + lateral^2/ry^2 = t^2. The larger
+    // root is the near surface. Wind two unequal ridges around it.
+    const float k=L*L-rx*rx;
+    float edge=ry*max(0.0,a)*flare/sqrt(k);
+    if (abs(b)>edge+1.26) return -1;
+    float t=(L*a+rx*sqrt(max(0.0,a*a-k*lateral*lateral/(ry*ry))))/k;
+    if (t>1.02) return -1;
+    float z=clamp(lateral/(ry*max(0.09,t)),-1.0,1.0);
+    float front=sqrt(max(0.0,1.0-z*z));
+    float phase=9.425*t+spin;
+    float sweep=dot(vec2(front,z),vec2(cos(phase),sin(phase)));
+    float band=2.0*sweep*sweep-1.0;
+    float ridge=edge+0.15+0.82*band+0.28*sweep;
+    if (abs(b)>max(0.96,ridge)) return -1;
+    if (p.x<2.0) return b<0.0?4:2;
+    float light=1.15+1.34*band+1.11*front-0.66*z+0.50*sweep;
+    if (band>0.76 && z<0.42) light+=0.95;
+    if (front<0.08 && band<0.0) light=1.0;
+    if (abs(b)>0.92 && band< -0.55 && front<0.67) return -1;
+    return clamp(int(round(light)),0,5);
+}
+
+vec4 windCone(vec2 p, float ticks, bool mirrored, float along) {
+    float x=p.x, y=p.y-9.5, r=abs(y);
+    int shade=-1;
+    if (x<=22.0) {
+        vec2 local=vec2(x,mirrored?19.0-p.y:p.y);
+        shade=iceTwister(local,ticks+(mirrored?2.0:0.0));
+        if (shade<0 && x>=(local.y<10.0?11.0:15.0) && (r==6.5 || r==7.5))
+            shade=r==7.5?2:4;
+    }
+    float alpha=shade>=0?1.0:0.0;
+    if (x>=16.0) {
+        // Keep both trajectories continuous through the depth crossover.
+        // Project perpendicular to the local slope before covering the edge.
+        float u=x-16.0;
+        // One longitudinal phase carries both wakes from left to right.
+        float phase=mod(ticks,24.0)*(6.283185307/24.0)-along*0.18;
+        float root=max(0.0,1.0-u/15.0);
+        float amplitude=7.6*(1.0-root*root);
+        float s=sin(phase), z=cos(phase);
+        float slope=(15.2/15.0)*root*s+(mirrored?0.18:-0.18)*amplitude*z;
+        float trail=1.0-smoothstep(24.0,44.0,x);
+        vec2 d=(y+vec2(-1.0,1.0)*amplitude*s)*inversesqrt(1.0+slope*slope);
+        vec2 light=smoothstep(-0.75,0.75,vec2(z,-z));
+        vec2 width=(0.86+0.31*light)*mix(0.45,1.0,trail)*mix(0.65,1.0,smoothstep(0.0,2.0,u));
+        vec2 cover=1.0-smoothstep(width-0.62,width+0.62,abs(d));
+        int arm=cover.x*(1.0+light.x)>=cover.y*(1.0+light.y)?0:1;
+        float dim=smoothstep(20.0,25.0,x)*(1.0-smoothstep(4.5,6.5,abs(y)));
+        // Eight coverage levels leave the faintest visible edge above text's
+        // 0.1 alpha discard while preserving the original six ice colours.
+        float strength=round(8.0*max(cover.x,cover.y)*trail*(1.0-0.76*dim))*0.125;
+        // Tuck the far wake behind the lip. Fade it back in across the edge.
+        float depth=arm==0?z:-z;
+        if (depth<0.0 && x<21.0) strength*=1.0-smoothstep(0.0,0.5,-depth)*(1.0-smoothstep(17.0,21.0,x));
+        if (strength>=0.1) {
+            int color=int(round(1.0+3.0*light[arm]));
+            if (d[arm]<0.35*width[arm]) color++;
+            if (shade<0 || strength>=0.5) shade=color;
+            alpha=max(alpha,strength);
+        }
+    }
+    if (shade<0) return vec4(0.0);
+    return vec4(IceRamp[shade]/255.0,alpha);
+}
+
+// Cap and middle blend into the same phase at the joint. The middle
+// glyph can be any width, so only the end and time determine its colour.
+vec4 fireJoint(float row,bool right,float ticks) {
+    float rail=abs(row-9.5);
+    float pulse=0.5+0.5*cos((ticks+(right?7.0:0.0)-8.0)*0.41887902);
+    if(rail>=6.5){
+        int shade=rail>7.0?1:3;
+        return vec4(mix(HeatRamp[shade],HeatRamp[shade+1],pulse)/255.0,1.0);
+    }
+    return vec4(mix(vec3(0.33,0.045,0.08),HeatRamp[1]/255.0,0.23*pulse),0.36+0.12*pulse);
 }
 
 vec4 legendCap(vec4 texel, vec2 uv, int id, float ticks) {
@@ -49,7 +131,12 @@ vec4 legendCap(vec4 texel, vec2 uv, int id, float ticks) {
     vec2 p = floor(uv*vec2(width,20.0));
     bool right = (id&1)!=0;
     if (right) p.x=width-1.0-p.x;
-    if (id<6) return windCone(p,ticks+(right?5.0:0.0));
+    if (id<6) {
+        if (AnimatedParts[0]!=7) return windCone(p,ticks,right,p.x-15.0);
+        vec2 point=abs(p-vec2(3.0,right?16.0:3.0));
+        float halo=step(0.56,cos((ticks+(right?8.0:0.0))*0.31415927));
+        return point.x+point.y<=halo?vec4(IceRamp[5]/255.0,1.0):vec4(0.0);
+    }
     if (p.x>14.0) return vec4(0.0);
     if (id<8) {
         // The middle completes an integer number of colour cycles. Both
@@ -73,31 +160,97 @@ vec4 legendCap(vec4 texel, vec2 uv, int id, float ticks) {
         }
         return texel;
     }
-    if (texel.a<0.1) return texel;
+    // Fill the holes between the last burst pixels and the trail.
+    // The left cap shares its last column with the start of the middle.
+    if(!right && p.x>=14.0) return vec4(0.0);
+    float joint=smoothstep(10.0,right?14.0:13.0,p.x);
+    if(abs(p.y-9.5)>7.5) joint=0.0;
     // A six-tone ignition pulse propagates out from each explosion.
     float d=length(p-vec2(7.0,9.5));
     float ring=mod(ticks+(right?7.0:0.0),15.0);
     if (abs(d-ring)<1.3) texel.rgb=HeatRamp[d<6.0?5:4]/255.0;
     else if (d>7.5 && ring<5.0) texel.rgb=HeatRamp[1]/255.0;
-    return texel;
+    if(texel.a<0.1)texel=vec4(0.0);
+    vec4 seam=fireJoint(p.y,right,ticks);
+    if(texel.a<0.1)texel.rgb=seam.rgb;
+    return mix(texel,seam,joint);
 }
 
 vec4 flurry(vec2 p, float t) {
     float rail=abs(p.y-9.5);
-    float lane=p.y<10.0 ? 0.0 : 1.0;
-    float x=mod(p.x-floor(t*(lane==0.0?1.0:0.75))+lane*13.0+12.0,24.0)-12.0;
+    // Keep the ice clear of the letters. Only fine snow crosses the name.
+    if (rail<4.5) {
+        if ((int(p.x)+int(p.y)*7+12000-int(t*0.5))%30==0)
+            return vec4(IceRamp[4]/255.0,0.55);
+        return vec4(0.0);
+    }
+    float lane=p.y<10.0?0.0:1.0;
     float y=rail-6.5;
-    vec2 a=abs(vec2(x,y));
-    if (max(a.x,a.y)<=2.0 && (a.x==0.0 || a.y==0.0 || a.x==a.y)) {
-        return vec4(IceRamp[(a.x+a.y<=1.0)?5:3]/255.0,1.0);
+    int shade=y==0.0?4:(y==1.0?2:-1);
+
+    // Every other shard grows outwards. Offset the lower row and alternate
+    // the lean on each successive pair, keeping a single bright ice facet.
+    int u=int(p.x)+int(lane)*6+2;
+    int cell=(u>>3)&3;
+    float lean=(cell==0||cell==3)?1.0:-1.0;
+    float dx=float((u&7)-4);
+    float depth=(cell&1)==0?-y:y-1.0;
+    float side=dx-lean*depth;
+    if (depth>=0.0 && abs(side)<=2.0-depth)
+        shade=side==0.0?4:(side<0.0?1:2);
+
+    // A diagonal white glint runs over the rails and blooms briefly at
+    // each facet. Keep its phase fixed across all pixels of the same star.
+    float sweep=p.x+lane*24.0-1.6*t;
+    float band=abs(mod(sweep+y+24.0,48.0)-24.0);
+    if (shade>=0 && band<3.0) shade=band<1.0?5:min(shade+1,5);
+    vec2 ray=abs(vec2(dx-lean,depth-1.0));
+    if (ray.x==0.0 || ray.y==0.0) {
+        float facet=(cell&1)==0?-1.0:2.0;
+        float pulse=abs(mod(sweep-dx+lean+facet+24.0,48.0)-24.0);
+        if (ray.x+ray.y<2.6-0.55*pulse) shade=5;
     }
-    if (rail==6.5 || rail==7.5) {
-        int c=rail==7.5?2:4;
-        return vec4(IceRamp[c]/255.0,1.0);
+    if (shade<0) return vec4(0.0);
+    return vec4(IceRamp[shade]/255.0,1.0);
+}
+
+
+// The two ends use the very same flake positions as the middle, even
+// when the name is shorter than one snowflake interval.
+vec4 vortexStrip(vec2 p, float width, float ticks) {
+    float reach=min(p.x,width-1.0-p.x);
+    vec4 ink=reach>=0.0?flurry(p,ticks):vec4(0.0);
+    if (AnimatedParts[0]==7) {
+        float left=p.x+22.0, right=width+22.0-p.x;
+        bool mirrored=right<left;
+        float x=min(left,right);
+        if (x<44.0) {
+            vec4 gust=windCone(vec2(x,p.y),ticks,mirrored,left-15.0);
+            if (gust.a>=0.1) {
+                if (ink.a==1.0) ink.rgb=mix(ink.rgb,gust.rgb,gust.a);
+                else ink=gust;
+            }
+        }
     }
-    if (rail<6.5 && mod(p.x+p.y*7.0-floor(t*0.5),31.0)<1.0)
-        return vec4(IceRamp[4]/255.0,0.55);
-    return vec4(0.0);
+    // At either tip both tracks occupy the same half of the glyph.
+    for (int track=0;track<2;++track) {
+        bool top=track==0;
+        if (reach>=-6.0 && top!=(p.y<10.0)) continue;
+        int shift=int(ticks*(top?1.0:0.75));
+        int dx=(int(p.x)+24000-shift+(top?0:13)+12)%24-12;
+        if (abs(dx)<=2) {
+            float center=p.x-float(dx);
+            float distanceFromEnd=min(center+22.0,width+22.0-center);
+            float lane=0.5+round(6.0*smoothstep(1.0,17.0,distanceFromEnd));
+            float bend=round(9.0*(1.0-smoothstep(0.0,14.0,distanceFromEnd)));
+            float axis=9.5+(center<0.5*width?bend:-bend);
+            vec2 a=abs(vec2(float(dx),p.y-axis+(top?lane:-lane)));
+            float size=distanceFromEnd<12.0?0.0:(distanceFromEnd<18.0?1.0:2.0);
+            if (max(a.x,a.y)<=size && (a.x==0.0 || a.y==0.0 || (size>1.0 && a.x==a.y)))
+                ink=vec4(IceRamp[(a.x+a.y<=1.0)?5:3]/255.0,1.0);
+        }
+    }
+    return ink;
 }
 
 bool letterPixel(ivec2 cell, bool isV) {
@@ -106,7 +259,7 @@ bool letterPixel(ivec2 cell, bool isV) {
     return cell.y<2 || cell.y>6 || abs(cell.x+cell.y-7)<=1;
 }
 
-vec4 fireTrail(vec2 p,float width,float t) {
+vec4 fireInterior(vec2 p,float width,float t) {
     float rail=abs(p.y-9.5);
     if (rail>7.5) return vec4(0.0);
     if (rail>=6.5) {
@@ -137,6 +290,13 @@ vec4 fireTrail(vec2 p,float width,float t) {
     return vec4(base,opacity);
 }
 
+vec4 fireTrail(vec2 p,float width,float t) {
+    vec4 color=fireInterior(p,width,t);
+    float margin=min(p.x,width-1.0-p.x);
+    if(margin>=5.0 || abs(p.y-9.5)>7.5)return color;
+    return mix(fireJoint(p.y,p.x>=width*0.5,t),color,smoothstep(0.0,5.0,margin));
+}
+
 // One revolution per second. Measure distance from the payout gate so even
 // a 1-letter nickname gets a flash exactly when the centre of a slot exits.
 vec3 casinoLamp(int index, float ticks) {
@@ -153,6 +313,13 @@ float casinoStar(vec2 d, float r) {
 
 // The lever pivots out of the cabinet. Reuse the four-pixel red knob from
 // the inventory sprite, moving it independently of the fixed axle.
+// Muted bronze shared by the cabinet, moving handle and outside of both rails.
+const vec3 CASINO_OUTLINE = vec3(93.0, 57.0, 54.0) / 255.0;
+vec4 casinoInk(vec4 c) {
+    if (c.a > 0.5 && c.r < 0.20 && c.g < 0.12 && c.b < 0.20) c.rgb = CASINO_OUTLINE;
+    return c;
+}
+
 vec4 casinoLever(vec2 xy, float t, sampler2D atlas, ivec2 origin) {
     float phase=mod(t*1.5,20.0);
     float stroke=smoothstep(3.0,10.0,phase)-smoothstep(11.0,19.0,phase);
@@ -160,12 +327,12 @@ vec4 casinoLever(vec2 xy, float t, sampler2D atlas, ivec2 origin) {
     vec2 ax=vec2(2.0,12.0);
     vec4 c=vec4(0.0);
     if (xy.y>=min(knob.y,ax.y) && xy.y<=max(knob.y,ax.y)) {
-        c=vec4(0.125,0.067,0.145,1.0);
+        c=vec4(CASINO_OUTLINE,1.0);
         if (xy.x>=1.0 && xy.x<3.0)
             c.rgb=xy.x<2.0 ? vec3(1.0,0.85,0.24) : vec3(0.73,0.31,0.07);
     }
     if (xy.y>=11.0 && xy.y<14.0 && xy.x>=1.0) {
-        c=vec4(0.125,0.067,0.145,1.0);
+        c=vec4(CASINO_OUTLINE,1.0);
         if (floor(xy.y)==12.0 && xy.x>=2.0) c.rgb=vec3(0.96,0.62,0.11);
     }
     ivec2 d=ivec2(floor(xy-knob+2.0));
@@ -174,7 +341,7 @@ vec4 casinoLever(vec2 xy, float t, sampler2D atlas, ivec2 origin) {
         if (cap.a>0.5) {
             if (cap.r>0.5) cap.rgb+=vec3(0.18,0.12,0.04)*stroke;
             if (d==ivec2(1,1)) cap.rgb=vec3(1.0,0.60,0.57);
-            return cap;
+            return casinoInk(cap);
         }
     }
     return c;
@@ -238,6 +405,7 @@ vec4 casinoCap(vec4 ink, vec2 local, bool payout, float t, sampler2D atlas, vec2
     ivec2 origin=ivec2(round(uv*256.0-xy));
     if (payout) return casinoBlock(xy,t,atlas,origin);
     if (xy.x<4.0 && xy.y<18.5) return casinoLever(xy,t,atlas,origin);
+    ink=casinoInk(ink);
     vec2 p=floor(xy);
     float sweep=mod(p.x+0.48*p.y-1.6*t+20.0,40.0)-20.0;
     float shine=1.0-smoothstep(0.0,3.8,abs(sweep));
@@ -283,8 +451,8 @@ vec4 slotReel(sampler2D atlas, vec2 uv, vec2 local, float width, float t, int co
     if (edge<3.0) {
         float lane=step(10.0,p.y);
         float pos=floor(x)+270.0+lane*4.0;
-        vec3 gold=edge==0.0 ? vec3(0.60,0.23,0.06) :
-                  edge==1.0 ? vec3(1.0,0.82,0.22) : vec3(0.91,0.48,0.05);
+        if (edge==0.0) return vec4(CASINO_OUTLINE,1.0);
+        vec3 gold=edge==1.0 ? vec3(1.0,0.82,0.22) : vec3(0.91,0.48,0.05);
         gold+=shine*vec3(0.34,0.46,0.8);
         float bulb=mod(pos,9.0);
         if (bulb<3.0 && (edge==1.0 || bulb==1.0)) {
@@ -329,7 +497,10 @@ vec4 animatedFrame(vec4 texel, vec3 surface, float ticks, sampler2D atlas, vec2 
     float width=float(key&255);
     if (key>1024) return slotReel(atlas,uv,surface.xy,width,ticks,(key>>8)-4);
     vec2 p=floor(surface.xy*vec2(width,20.0));
-    if (key<512) return flurry(p,ticks);
+    if (key<512) {
+        if (AnimatedParts[0]==7) p.x=floor(surface.x*(width+45.0))-22.0;
+        return vortexStrip(p,width,ticks);
+    }
     if (key>=768) return fireTrail(p,width,ticks);
     float rail=abs(p.y-9.5);
     if (rail>7.5) return vec4(0.0);

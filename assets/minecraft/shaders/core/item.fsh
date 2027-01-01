@@ -86,6 +86,59 @@ vec4 calculateFinalColor(vec4 color, bool bypassLighting, bool bypassFog, bool p
 void main() {
     lbcSunFragmentCoord=gl_FragCoord;
     gl_FragDepth=gl_FragCoord.z;
+    if(zoneMaterial==22){
+        #ifdef OIT_ALPHA_ONLY
+        executeAlphaOnlyPhase(gl_FragCoord.z,1.);
+        #else
+        vec3 p=zoneRelativePosition;
+        vec3 n=normalize(vertexColor.xyz);
+        vec3 w=n*n; w*=w; w/=dot(w,vec3(1));
+        // Mirrored projections avoid a hard join in the sugar crust. The
+        // small secondary grain prevents repeating the same broad highlights.
+        vec2 span=vec2(372.)/vec2(textureSize(Sampler0,0));
+        vec3 q=p+vec3(.23*p.y+.11*p.z,.16*p.z-.13*p.x,.19*p.x-.21*p.y);
+        vec3 tile=abs(fract(q*.061+vec3(.11,.24,.63))*2.-1.)-.5;
+        vec3 crust=texture(Sampler0,texCoord0+span*tile.zy).rgb*w.x
+                  +texture(Sampler0,texCoord0+span*tile.xz).rgb*w.y
+                  +texture(Sampler0,texCoord0+span*tile.xy).rgb*w.z;
+        vec2 fine=abs(fract((p.xy+p.zy*vec2(.71,-.24))*.43)*2.-1.)-.5;
+        float grain=texture(Sampler0,texCoord0+span*fine).r;
+        vec3 biscuit=mix(vec3(.32,.107,.041),vec3(.96,.57,.235),crust.r)*(.84+.29*grain);
+        float sugar=smoothstep(.28,.79,crust.b+.14*grain+.32*n.y);
+        // Keep the facial relief clear and let the icing collect on ledges.
+        sugar*=mix(.48,.92,smoothstep(3.,7.,length(p.xy-vec2(0.,76.))));
+        vec3 glaze=mix(biscuit,vec3(1.,.945,.84)*(.77+.3*crust.r),sugar);
+        float diffuse=max(0.,dot(n,normalize(vec3(-.56,.84,.59))));
+        float sparkle=pow(max(0.,dot(n,normalize(vec3(-.28,.80,.83)))),24.);
+        vec3 baked=glaze*(.46+.62*diffuse+.11*n.y)+sparkle*(.12+.19*sugar);
+        float flame=smoothstep(95.6,97.,p.y);
+        baked=mix(baked,vec3(1.,.51,.07)+vec3(.25,.36,.25)*(grain+diffuse)*.56,flame);
+        fragColor=calculateFinalColor(vec4(baked,1.),true,true,false);
+        #endif
+        return;
+    }
+    if(zoneMaterial==21){
+        vec3 p=normalize(zoneRelativePosition);
+        vec3 weight=pow(abs(p),vec3(5)); weight/=dot(weight,vec3(1));
+        // The central pastry fills 62 percent of the photograph. Sample
+        // inside its glaze on every axis and blend the projections.
+        vec2 radius=350.0/vec2(textureSize(Sampler0,0));
+        vec3 albedo=texture(Sampler0,texCoord0+radius*vec2(p.z,-p.y)).rgb*weight.x
+                   +texture(Sampler0,texCoord0+radius*p.xz).rgb*weight.y
+                   +texture(Sampler0,texCoord0+radius*vec2(p.x,-p.y)).rgb*weight.z;
+        float spin=GameTime*1200.*.65;
+        vec3 n=normalize(p/vec3(1.,.76+.22*p.y,.96));
+        n.xz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*n.xz;
+        vec3 light=normalize(vec3(-.45,1.,.55));
+        float highlight=pow(max(0.,dot(n,normalize(vec3(-.28,.8,.86)))),30.);
+        vec4 cake=vec4(albedo*(.62+.53*max(0.,dot(n,light)))+.13*highlight,1);
+        #ifdef OIT_ALPHA_ONLY
+        executeAlphaOnlyPhase(gl_FragCoord.z,cake.a);
+        #else
+        fragColor=calculateFinalColor(cake,true,false,false);
+        #endif
+        return;
+    }
     if(zoneMaterial==20) {
         if(!gl_FrontFacing)discard;
         vec4 ice=texture(Sampler0,texCoord0);
@@ -156,13 +209,18 @@ void main() {
     // The native item material has to stay opaque/cutout. The reserved face tint
     // permits an exact atlas texel lookup independently of color filtering and mipmaps.
     uvec3 faceTint = uvec3(tmtTintSeed.x, tmtTintSeed.y >> 8u, tmtTintSeed.y & 255u);
-    bool bloomFace = !isTmt && all(equal(faceTint, LBC_BLOOM_TINT));
+    // Genie body highlights share palette entries with other emitting items.
+    // The animated lamp opts in only for the blue smoke texels.
+    bool genieSmoke = !isTmt && all(equal(faceTint, uvec3(252u, 253u, 248u)));
+    bool bloomFace = genieSmoke || (!isTmt && all(equal(faceTint, LBC_BLOOM_TINT)));
     int alphaMarker = isTmt || bloomFace ? 255 : int(round(rawColor.a * 255.0));
     if (bloomFace) {
         ivec2 atlasSize = textureSize(Sampler0, 0);
         ivec2 texel = clamp(ivec2(texCoord0 * vec2(atlasSize)), ivec2(0), atlasSize - 1);
         vec4 material = texelFetch(Sampler0, texel, 0);
-        if (material.a == 1.0 && lbc_bloom_rule(material.rgb) >= 0) {
+        if (material.a == 1.0 && (genieSmoke
+                ? all(equal(ivec3(round(material.rgb * 255.0)), ivec3(55, 181, 253)))
+                : lbc_bloom_rule(material.rgb) >= 0)) {
             rawColor = material;
             alphaMarker = 254;
         }

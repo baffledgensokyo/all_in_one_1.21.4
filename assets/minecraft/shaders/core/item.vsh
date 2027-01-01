@@ -197,6 +197,39 @@ void main() {
         zoneMaterial=20;
         zoneRelativePosition=snowSide ? vec3(0.0) : lbc_snowferz_cap(itemTint,meditationWarningQuadCoord);
     }
+    // Liberty. Each carrier corner addresses one packed surface vertex in
+    // this sprite. Reuse existing varyings and keep other materials untouched.
+    if(all(equal(itemTint,ivec3(250,45,145))) && all(equal(radarTag,ivec4(35,59,211,255)))){
+        ivec2 at=ivec2(UV0*vec2(radarSize));
+        ivec3 cell=ivec3(round(texelFetch(Sampler0,at+ivec2(1,0),0).rgb*255.));
+        vec3 hi=round(texelFetch(Sampler0,at+ivec2(2,0),0).rgb*255.);
+        vec3 lo=round(texelFetch(Sampler0,at+ivec2(3,0),0).rgb*255.);
+        zoneMaterial=22;
+        zoneRelativePosition=(hi*256.+lo)*(vec3(50.,100.,50.)/65535.)-vec3(25.,0.,25.);
+        vertexColor=vec4((texelFetch(Sampler0,at+ivec2(0,1),0).rgb*255.-128.)/127.,1.);
+        ivec2 local=cell.xy+256*ivec2(cell.z/4,cell.z%4);
+        texCoord0=vec2(at-local+ivec2(192,832))/vec2(radarSize);
+        gl_Position=ProjMat*ModelViewMat*vec4(Position+zoneRelativePosition,1.);
+        return;
+    }
+    // Gingerbread item display. Only the reserved patch tints sampling
+    // the centre of the photographic atlas sprite carry surface coordinates.
+    if(itemTint.r==249 && itemTint.g>=64 && itemTint.g<84 && itemTint.b>=32 && itemTint.b<72
+        && all(lessThanEqual(abs(radarTag.rgb-ivec3(181,157,147)),ivec3(13)))){
+        zoneMaterial=21;
+        vec2 grid=vec2(itemTint.b-32,itemTint.g-64)+lbc_sun_corner();
+        float longitude=grid.x*0.15707963268;
+        float latitude=(grid.y-10.)*0.15707963268;
+        vec3 p=vec3(sin(longitude)*cos(latitude),sin(latitude),cos(longitude)*cos(latitude));
+        zoneRelativePosition=p;
+        float edge=1.0-.075*p.y+.014*sin(7.*p.x+3.*p.z)*cos(8.*p.z);
+        vec3 offset=.59*vec3(p.x*edge,p.y*(.76+.11*p.y),p.z*edge*.96);
+        // Flatten the heel slightly. Keep the two pole vertices coincident.
+        float spin=GameTime*1200.*.65;
+        offset.xz=lbc_snowferz_turn(offset.xz,spin);
+        gl_Position=ProjMat*ModelViewMat*vec4(Position+offset,1.);
+        return;
+    }
     bool radarSprite = all(equal(radarTag, ivec4(17,19,23,253)));
     if (radarSprite && (all(equal(itemTint, ivec3(27,229,199))) || all(equal(itemTint, ivec3(27,229,200))))) {
         zoneMaterial = itemTint.b == 199 ? 2 : 3;
